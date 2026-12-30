@@ -1,0 +1,29 @@
+services:
+  app:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-sqlite:///./data/zatca.db}
+      SECRET_KEY: ${SECRET_KEY:-dev-only-secret-change-me}
+      ZATCA_MODE: ${ZATCA_MODE:-simulator}
+      APP_TIMEZONE: Asia/Riyadh
+    volumes:
+      - zatca-data:/app/data
+    restart: unless-stopped
+
+  # Optional: run against Postgres instead of SQLite.
+  # Set DATABASE_URL=postgresql+psycopg://zatca:zatca@db:5432/zatca
+  db:
+    image: postgres:16-alpine
+    profiles: ["postgres"]
+    environment:
+      POSTGRES_USER: zatca
+      POSTGRES_PASSWORD: zatca
+      POSTGRES_DB: zatca
+    volumes:
+      - zatca-db:/var/lib/postgresql/data
+
+volumes:
+  zatca-data:
+  zatca-db:

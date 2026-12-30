@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}{{ t('nav.settings') }} · {{ t('app.name') }}{% endblock %}
+{% block heading %}{{ t('nav.settings') }}{% endblock %}
+{% block content %}
+<div class="split">
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div class="card card-pad">
+      <h2 style="margin-bottom:14px">{{ t('settings.company') }}</h2>
+      <form method="post" action="/settings">
+        <div class="row">
+          <div class="field"><label>{{ 'الاسم بالعربية' if lang == 'ar' else 'Name (Arabic)' }}</label><input name="name_ar" value="{{ cu.tenant.name_ar }}"></div>
+          <div class="field"><label>{{ 'الاسم بالإنجليزية' if lang == 'ar' else 'Name (English)' }}</label><input name="name_en" value="{{ cu.tenant.name_en }}"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>{{ t('settings.vat') }}</label><input name="vat_number" value="{{ cu.tenant.vat_number }}" maxlength="15"></div>
+          <div class="field"><label>{{ t('settings.crn') }}</label><input name="crn" value="{{ cu.tenant.crn }}"></div>
+          <div class="field"><label>{{ 'بادئة الترقيم' if lang == 'ar' else 'Number prefix' }}</label><input name="invoice_prefix" value="{{ cu.tenant.invoice_prefix }}"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>{{ 'الشارع' if lang == 'ar' else 'Street' }}</label><input name="street" value="{{ cu.tenant.street }}"></div>
+          <div class="field"><label>{{ 'رقم المبنى' if lang == 'ar' else 'Building' }}</label><input name="building" value="{{ cu.tenant.building }}" maxlength="4"></div>
+          <div class="field"><label>{{ 'الحي' if lang == 'ar' else 'District' }}</label><input name="district" value="{{ cu.tenant.district }}"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>{{ 'المدينة' if lang == 'ar' else 'City' }}</label><input name="city" value="{{ cu.tenant.city }}"></div>
+          <div class="field"><label>{{ 'الرمز البريدي' if lang == 'ar' else 'Postal code' }}</label><input name="postal_code" value="{{ cu.tenant.postal_code }}"></div>
+        </div>
+        <button class="btn btn-primary">{{ t('common.save') }}</button>
+      </form>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>{{ t('settings.fx') }}</h2><span class="tiny muted">SAR</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>{{ 'العملة' if lang == 'ar' else 'Currency' }}</th><th class="num">{{ 'السعر' if lang == 'ar' else 'Rate' }}</th><th>{{ 'المصدر' if lang == 'ar' else 'Source' }}</th><th>{{ 'الوقت' if lang == 'ar' else 'Captured' }}</th></tr></thead>
+          <tbody>
+            {% for r in rates %}
+            <tr><td class="mono">{{ r.base }}/{{ r.quote }}</td><td class="num">{{ r.rate }}</td><td class="tiny">{{ r.source }}</td><td class="tiny">{{ fmt_dt(r.captured_at) }}</td></tr>
+            {% else %}
+            <tr><td colspan="4" class="empty">{{ 'لا توجد عمليات إصدار بعملة أجنبية' if lang == 'ar' else 'No foreign-currency invoices yet' }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="card card-pad">
+      <h2 style="margin-bottom:12px">{{ t('settings.cert') }}</h2>
+      {% if cert %}
+      <dl class="kv">
+        <dt>CN</dt><dd>{{ cert.common_name }}</dd>
+        <dt>O</dt><dd>{{ cert.organization }}</dd>
+        <dt>VAT</dt><dd>{{ cert.vat_number }}</dd>
+        <dt>Serial</dt><dd>{{ cert.serial }}</dd>
+        <dt>{{ 'الخوارزمية' if lang == 'ar' else 'Algorithm' }}</dt><dd>{{ cert.signature_algorithm }} / {{ cert.public_key_curve }}</dd>
+        <dt>SHA-256</dt><dd>{{ cert.fingerprint_sha256 }}</dd>
+        <dt>{{ 'صالحة حتى' if lang == 'ar' else 'Valid to' }}</dt><dd>{{ cert.not_after[:10] }}</dd>
+      </dl>
+      <div class="badge badge-warn" style="margin-top:10px">{{ 'شهادة تجريبية موقّعة ذاتياً' if lang == 'ar' else 'Self-signed demo certificate' }}</div>
+      {% else %}
+      <p class="muted tiny">{{ 'لم تُنشأ شهادة بعد؛ تُنشأ تلقائياً عند أول إصدار.' if lang == 'ar' else 'No certificate yet; one is created on first issue.' }}</p>
+      {% endif %}
+      <form method="post" action="/settings/certificate" style="margin-top:12px">
+        <button class="btn btn-ghost" style="width:100%;justify-content:center">{{ t('settings.generate_cert') }}</button>
+      </form>
+    </div>
+
+    <div class="card card-pad">
+      <h2 style="margin-bottom:10px">{{ t('settings.csid') }}</h2>
+      <dl class="kv">
+        <dt>{{ 'النوع' if lang == 'ar' else 'Type' }}</dt><dd>{{ cu.tenant.csid_type }}</dd>
+        <dt>Request ID</dt><dd>{{ cu.tenant.csid_request_id or '—' }}</dd>
+        <dt>{{ 'الوقت' if lang == 'ar' else 'Obtained' }}</dt><dd>{{ fmt_dt(cu.tenant.csid_obtained_at) }}</dd>
+      </dl>
+      <form method="post" action="/settings/onboard" style="margin-top:12px">
+        <button class="btn btn-gold" style="width:100%;justify-content:center">{{ 'طلب شهادة امتثال من بيئة الاختبار' if lang == 'ar' else 'Request compliance CSID (sandbox)' }}</button>
+      </form>
+      <p class="tiny muted" style="margin-top:8px">
+        {{ 'يتطلب اتصالاً ببوابة الهيئة للتطوير. الشهادة الناتجة تُخزّن في قاعدة البيانات المحلية.' if lang == 'ar' else 'Calls ZATCA’s developer portal. The returned CSID is stored in the local database.' }}
+      </p>
+    </div>
+
+    {% if csr_preview %}
+    <div class="card card-pad">
+      <h2 style="margin-bottom:10px">CSR</h2>
+      <p class="tiny muted">{{ 'طلب التوقيع بصيغة ZATCA (CN, organizationIdentifier, SAN).' if lang == 'ar' else 'PKCS#10 request in ZATCA’s subject profile.' }}</p>
+      <pre class="code">{{ csr_preview[:420] }}…</pre>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

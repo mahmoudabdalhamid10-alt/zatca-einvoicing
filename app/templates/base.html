@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ dir }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ t('app.name') }}{% endblock %}</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230f5d3d'/><text x='16' y='23' font-size='18' text-anchor='middle' fill='%23c8a227' font-family='sans-serif'>ف</text></svg>">
+</head>
+<body class="{% if not cu %}auth-body{% endif %}">
+{% if cu %}
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-mark">ف</div>
+      <div>
+        <div class="brand-name">{{ t('app.name') }}</div>
+        <div class="brand-sub">ZATCA Phase 2</div>
+      </div>
+    </div>
+
+    <nav class="nav">
+      <a href="/dashboard" class="{{ 'active' if request.url.path == '/dashboard' else '' }}"><span class="ico">▦</span>{{ t('nav.dashboard') }}</a>
+      <a href="/invoices" class="{{ 'active' if request.url.path.startswith('/invoices') else '' }}"><span class="ico">▤</span>{{ t('nav.invoices') }}</a>
+      <a href="/customers" class="{{ 'active' if request.url.path == '/customers' else '' }}"><span class="ico">◍</span>{{ t('nav.customers') }}</a>
+      <a href="/audit" class="{{ 'active' if request.url.path == '/audit' else '' }}"><span class="ico">◷</span>{{ t('nav.audit') }}</a>
+      <a href="/settings" class="{{ 'active' if request.url.path == '/settings' else '' }}"><span class="ico">⚙</span>{{ t('nav.settings') }}</a>
+      <a href="/docs" target="_blank"><span class="ico">⌘</span>API</a>
+    </nav>
+
+    <div class="side-foot">
+      <div class="tenant-card">
+        <div class="name">{{ cu.tenant.name_ar if lang == 'ar' else cu.tenant.name_en }}</div>
+        <div class="vat">{{ cu.tenant.vat_number }}</div>
+      </div>
+      <div class="lang-toggle">
+        <form method="post" action="/lang/ar"><button class="{{ 'on' if lang == 'ar' else '' }}">عربي</button></form>
+        <form method="post" action="/lang/en"><button class="{{ 'on' if lang == 'en' else '' }}">EN</button></form>
+      </div>
+      <form method="post" action="/logout"><button class="signout">{{ cu.user.email }} · {{ t('nav.logout') }}</button></form>
+    </div>
+  </aside>
+
+  <div class="content">
+    <header class="topbar">
+      <div>
+        <div class="eyebrow">{% block eyebrow %}{{ t('app.tagline') }}{% endblock %}</div>
+        <h1>{% block heading %}{{ t('nav.dashboard') }}{% endblock %}</h1>
+      </div>
+      <div class="topbar-actions">
+        <span class="mode-pill">{{ settings.zatca_mode }}</span>
+        <a class="btn btn-primary" href="/invoices/new">＋ {{ t('nav.new_invoice') }}</a>
+      </div>
+    </header>
+    {% block content %}{% endblock %}
+  </div>
+</div>
+{% else %}
+  {% block auth %}{% endblock %}
+{% endif %}
+<script src="/static/app.js"></script>
+</body>
+</html>

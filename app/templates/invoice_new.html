@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% block title %}{{ t('new.title') }} · {{ t('app.name') }}{% endblock %}
+{% block heading %}{{ t('new.title') }}{% endblock %}
+{% block content %}
+{% if error %}<div class="flash flash-bad">{{ error }}</div>{% endif %}
+<form method="post" action="/invoices">
+<div class="split">
+  <div class="card card-pad">
+    <div class="row" style="margin-bottom:14px">
+      <div class="field" style="margin:0">
+        <label>{{ t('new.customer') }}</label>
+        <select name="customer_id">
+          {% for c in customers %}
+          <option value="{{ c.id }}">{{ c.name_ar }} — {{ c.vat_number or '—' }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="field" style="margin:0">
+        <label>{{ t('new.subtype') }}</label>
+        <select name="subtype">
+          <option value="standard">{{ t('inv.standard') }}</option>
+          <option value="simplified">{{ t('inv.simplified') }}</option>
+        </select>
+      </div>
+      <div class="field" style="margin:0">
+        <label>{{ t('new.currency') }}</label>
+        <select name="currency" id="currency">
+          {% for code, rate in rates.items() %}
+          <option value="{{ code }}">{{ code }} ({{ rate }})</option>
+          {% endfor %}
+        </select>
+        <div class="hint">{{ 'سعر الصرف يُثبّت لحظة الإصدار' if lang == 'ar' else 'FX rate is captured at issue time' }}</div>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width:38%">{{ t('new.description') }}</th>
+          <th>{{ t('new.qty') }}</th>
+          <th>{{ t('new.price') }}</th>
+          <th>{{ t('new.discount') }}</th>
+          <th>{{ 'الضريبة' if lang == 'ar' else 'VAT' }}</th>
+          <th class="num">{{ t('new.line_total') }}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="lines-body"></tbody>
+    </table>
+    <template id="line-template">
+      <tr>
+        <td><input name="line_description" placeholder="{{ 'وصف البند' if lang == 'ar' else 'Item description' }}"></td>
+        <td><input name="line_quantity" type="number" step="0.01" value="1" min="0.01"></td>
+        <td><input name="line_price" type="number" step="0.01" value="0" min="0"></td>
+        <td><input name="line_discount" type="number" step="0.01" value="0" min="0"></td>
+        <td>
+          <select name="line_tax_rate">
+            <option value="0.15">15%</option>
+            <option value="0">0%</option>
+          </select>
+        </td>
+        <td class="num line-total">0.00</td>
+        <td><button type="button" class="btn btn-ghost btn-sm remove-line">×</button></td>
+      </tr>
+    </template>
+    <div style="margin-top:12px"><button type="button" class="btn btn-ghost btn-sm" id="add-line">＋ {{ t('new.add_line') }}</button></div>
+
+    <hr style="border:none;border-top:1px solid var(--line);margin:18px 0">
+    <div class="row">
+      <div class="field">
+        <label>{{ t('new.doc_discount') }}</label>
+        <input name="document_discount" id="document_discount" type="number" step="0.01" value="0" min="0">
+      </div>
+      <div class="field">
+        <label>{{ 'دفعة مقدمة' if lang == 'ar' else 'Prepaid amount' }}</label>
+        <input name="prepaid_amount" type="number" step="0.01" value="0" min="0">
+      </div>
+      <div class="field">
+        <label>{{ 'طريقة الدفع' if lang == 'ar' else 'Payment means' }}</label>
+        <select name="payment_means_code">
+          <option value="30">{{ 'تحويل بنكي' if lang == 'ar' else 'Bank transfer' }} (30)</option>
+          <option value="10">{{ 'نقداً' if lang == 'ar' else 'Cash' }} (10)</option>
+          <option value="42">{{ 'حساب بنكي' if lang == 'ar' else 'Bank account' }} (42)</option>
+          <option value="48">{{ 'بطاقة' if lang == 'ar' else 'Card' }} (48)</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div class="field">
+        <label>{{ t('new.notes') }} (AR)</label>
+        <input name="note_ar" placeholder="شكراً لتعاملكم معنا">
+      </div>
+      <div class="field">
+        <label>{{ t('new.notes') }} (EN)</label>
+        <input name="note_en" placeholder="Thank you for your business">
+      </div>
+    </div>
+    <label class="switch"><input type="checkbox" name="prices_include_vat" id="prices_include_vat"> {{ t('new.prices_include') }}</label>
+  </div>
+
+  <div class="panel">
+    <div class="card card-pad">
+      <h2 style="margin-bottom:12px">{{ 'ملخص الفاتورة' if lang == 'ar' else 'Summary' }}</h2>
+      <table>
+        <tr><td>{{ t('new.net') }}</td><td class="num"><span id="preview-net">0.00</span></td></tr>
+        <tr><td>{{ t('new.vat') }} (15%)</td><td class="num"><span id="preview-vat">0.00</span></td></tr>
+        <tr><td><strong>{{ t('inv.total') }}</strong></td><td class="num"><strong><span id="preview-total">0.00</span> <span class="tiny muted" id="preview-currency">SAR</span></strong></td></tr>
+      </table>
+      <div class="hint" style="margin-top:10px">
+        {{ 'الضريبة تُحسب على مستوى الفاتورة ثم تُقرّب مرة واحدة، كما تطلب المواصفة.' if lang == 'ar' else 'VAT is rounded once at document level, as the standard requires.' }}
+      </div>
+      <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:16px">{{ t('new.create') }}</button>
+      <a class="btn btn-ghost" href="/invoices" style="width:100%;justify-content:center;margin-top:8px">{{ t('common.cancel') }}</a>
+    </div>
+    <div class="card card-pad">
+      <h3 style="margin-bottom:8px">{{ 'ماذا يحدث بعد الحفظ؟' if lang == 'ar' else 'What happens next?' }}</h3>
+      <ul class="tiny muted" style="padding-inline-start:16px;line-height:1.9;margin:0">
+        <li>{{ 'تُحفظ كمسودة ويُحجز لها رقم وICV.' if lang == 'ar' else 'Saved as a draft with its number and ICV reserved.' }}</li>
+        <li>{{ 'الإصدار يبني UBL ويحسب البصمة ويوقّع XAdES ويولّد QR.' if lang == 'ar' else 'Issuing builds UBL, hashes, signs with XAdES and builds the QR.' }}</li>
+        <li>{{ 'الإرسال يذهب إلى بيئة الاختبار مع إعادة محاولة آمنة.' if lang == 'ar' else 'Submission goes to the sandbox with safe retries.' }}</li>
+      </ul>
+    </div>
+  </div>
+</div>
+</form>
+{% endblock %}

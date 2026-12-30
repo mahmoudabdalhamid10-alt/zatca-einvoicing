@@ -1,0 +1,232 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_chip, type_chip %}
+{% block title %}{{ invoice.number }} · {{ t('app.name') }}{% endblock %}
+{% block eyebrow %}<a href="/invoices">← {{ t('nav.invoices') }}</a>{% endblock %}
+{% block heading %}{{ invoice.number }}{% endblock %}
+{% block content %}
+
+<div class="actions" style="margin-bottom:16px">
+  {{ status_chip(invoice.status, t) }}
+  {{ type_chip(invoice, t) }}
+  {% if invoice.status == 'draft' %}
+  <form method="post" action="/invoices/{{ invoice.id }}/issue"><button class="btn btn-primary">{{ t('inv.issue') }}</button></form>
+  {% endif %}
+  {% if invoice.xml_body and invoice.status in ('issued','rejected') %}
+  <form method="post" action="/invoices/{{ invoice.id }}/submit"><button class="btn btn-gold">{{ t('inv.submit') }}</button></form>
+  {% endif %}
+  {% if invoice.xml_body %}
+  <a class="btn btn-ghost" href="/invoices/{{ invoice.id }}/xml">{{ t('inv.download_xml') }}</a>
+  <a class="btn btn-ghost" href="/invoices/{{ invoice.id }}/verify" target="_blank">{{ t('inv.verify') }}</a>
+  {% endif %}
+  {% if invoice.doc_type == 'invoice' and invoice.status != 'draft' %}
+  <form method="post" action="/invoices/{{ invoice.id }}/credit-note">
+    <input type="hidden" name="reason" value="مرتجع / Return">
+    <button class="btn btn-ghost">{{ t('inv.create_credit') }}</button>
+  </form>
+  {% endif %}
+</div>
+
+<div class="split">
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div class="paper">
+      <div class="paper-band">
+        <div>
+          <div class="seller">{{ cu.tenant.name_ar if lang == 'ar' else cu.tenant.name_en }}</div>
+          <div class="sub">{{ cu.tenant.building }} {{ cu.tenant.street }}، {{ cu.tenant.district }}، {{ cu.tenant.city }} {{ cu.tenant.postal_code }}</div>
+          <div class="sub">VAT {{ cu.tenant.vat_number }} · CR {{ cu.tenant.crn }}</div>
+        </div>
+        <div style="text-align:{{ 'left' if lang == 'ar' else 'right' }}">
+          <div class="doc-type">{{ t('inv.' ~ invoice.type_label_key) }}</div>
+          <div style="margin-top:8px;font-family:var(--mono);font-size:12px;color:#cfe3d8">{{ invoice.number }}</div>
+        </div>
+      </div>
+      <div class="paper-body">
+        <div class="party-grid">
+          <div class="party">
+            <div class="k">{{ 'المورّد' if lang == 'ar' else 'Supplier' }}</div>
+            <div class="v">{{ cu.tenant.name_ar if lang == 'ar' else cu.tenant.name_en }}</div>
+            <div class="d">{{ cu.tenant.city }} · {{ cu.tenant.country }}</div>
+          </div>
+          <div class="party">
+            <div class="k">{{ 'العميل' if lang == 'ar' else 'Customer' }}</div>
+            <div class="v">{{ invoice.customer_name_ar if lang == 'ar' else (invoice.customer_name_en or invoice.customer_name_ar) }}</div>
+            <div class="d">{{ invoice.customer_address or '—' }}</div>
+            <div class="d">VAT {{ invoice.customer_vat or '—' }}</div>
+          </div>
+        </div>
+        <div class="meta-grid">
+          <div><div class="k">{{ t('inv.date') }}</div><div class="v">{{ invoice.issue_date }} {{ invoice.issue_time }}</div></div>
+          <div><div class="k">{{ 'تاريخ التوريد' if lang == 'ar' else 'Supply date' }}</div><div class="v">{{ invoice.supply_date or invoice.issue_date }}</div></div>
+          <div><div class="k">{{ t('inv.currency') }}</div><div class="v">{{ invoice.currency }}{% if invoice.currency != 'SAR' %} → SAR {{ invoice.fx_rate }}{% endif %}</div></div>
+          <div><div class="k">ICV</div><div class="v mono">{{ invoice.icv }}</div></div>
+        </div>
+
+        <table class="lines">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>{{ 'الوصف' if lang == 'ar' else 'Description' }}</th>
+              <th class="num">{{ t('new.qty') }}</th>
+              <th class="num">{{ t('new.price') }}</th>
+              <th class="num">{{ t('new.discount') }}</th>
+              <th class="num">{{ t('new.net') }}</th>
+              <th class="num">{{ t('new.vat') }}</th>
+              <th class="num">{{ t('new.line_total') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for line in invoice.lines %}
+            <tr>
+              <td class="mono">{{ line.line_no }}</td>
+              <td>{{ line.description_ar if lang == 'ar' else (line.description_en or line.description_ar) }}</td>
+              <td class="num">{{ "%.2f"|format(line.quantity) }}</td>
+              <td class="num">{{ "%.2f"|format(line.unit_price) }}</td>
+              <td class="num">{{ "%.2f"|format(line.discount_amount) }}</td>
+              <td class="num">{{ "%.2f"|format(line.net_amount) }}</td>
+              <td class="num">{{ "%.2f"|format(line.vat_amount) }}</td>
+              <td class="num">{{ "%.2f"|format(line.gross_amount) }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+
+        <div class="totals">
+          <table>
+            <tr><td>{{ 'إجمالي البنود' if lang == 'ar' else 'Line total' }}</td><td class="num">{{ "%.2f"|format(invoice.line_extension_total) }}</td></tr>
+            {% if invoice.allowance_total and invoice.allowance_total > 0 %}
+            <tr><td>{{ t('new.doc_discount') }}</td><td class="num">−{{ "%.2f"|format(invoice.allowance_total) }}</td></tr>
+            {% endif %}
+            <tr><td>{{ 'الخاضع للضريبة' if lang == 'ar' else 'Taxable' }}</td><td class="num">{{ "%.2f"|format(invoice.tax_exclusive_total) }}</td></tr>
+            <tr><td>{{ t('inv.vat') }} 15%</td><td class="num">{{ "%.2f"|format(invoice.tax_amount_total) }}</td></tr>
+            {% if invoice.prepaid_amount and invoice.prepaid_amount > 0 %}
+            <tr><td>{{ 'مدفوع مقدماً' if lang == 'ar' else 'Prepaid' }}</td><td class="num">−{{ "%.2f"|format(invoice.prepaid_amount) }}</td></tr>
+            {% endif %}
+            <tr class="grand"><td>{{ 'الإجمالي' if lang == 'ar' else 'Total' }}</td><td class="num">{{ "%.2f"|format(invoice.payable_total) }} {{ invoice.currency }}</td></tr>
+            {% if invoice.currency != 'SAR' %}
+            <tr><td class="tiny muted">{{ t('inv.tax_sar') }}</td><td class="num tiny muted">{{ "%.2f"|format(invoice.tax_amount_sar) }} SAR</td></tr>
+            {% endif %}
+          </table>
+        </div>
+
+        <div class="paper-foot">
+          <div style="max-width:62%">
+            {% if invoice.original_invoice_number %}
+            <div class="tiny"><strong>{{ 'مرجع الفاتورة الأصلية' if lang == 'ar' else 'Original invoice' }}:</strong>
+              <a href="/invoices/{{ invoice.original_invoice_id }}" class="mono">{{ invoice.original_invoice_number }}</a></div>
+            {% endif %}
+            {% if invoice.reason %}<div class="tiny muted">{{ invoice.reason }}</div>{% endif %}
+            {% if invoice.note_ar %}<div class="tiny muted">{{ invoice.note_ar }}</div>{% endif %}
+            <div class="tiny muted" style="margin-top:8px;font-family:var(--mono);direction:ltr;text-align:left">
+              UUID {{ invoice.uuid }}
+            </div>
+          </div>
+          <div>
+            {% if invoice.qr_payload %}
+            <div class="qr-box"><img src="/invoices/{{ invoice.id }}/qr.png" alt="QR"></div>
+            <div class="tiny muted" style="text-align:center;margin-top:4px">{{ t('inv.qr') }}</div>
+            {% else %}
+            <div class="qr-box" style="display:grid;place-items:center;color:var(--muted-2);font-size:11px">{{ 'يُنشأ عند الإصدار' if lang == 'ar' else 'Generated on issue' }}</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    {% if attempts %}
+    <div class="card">
+      <div class="card-head"><h2>{{ t('inv.submission') }}</h2><span class="tiny muted">{{ invoice.platform_status }}</span></div>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>#</th><th>{{ 'الوقت' if lang == 'ar' else 'Time' }}</th><th>{{ 'المسار' if lang == 'ar' else 'Endpoint' }}</th><th>HTTP</th><th>{{ 'النتيجة' if lang == 'ar' else 'Outcome' }}</th><th class="num">ms</th></tr></thead>
+          <tbody>
+            {% for a in attempts %}
+            <tr>
+              <td class="mono">{{ a.attempt_no }}</td>
+              <td class="nowrap tiny">{{ fmt_dt(a.created_at) }}</td>
+              <td class="mono">{{ a.endpoint }}</td>
+              <td class="mono">{{ a.http_status or '—' }}</td>
+              <td>
+                {% if a.outcome == 'success' %}<span class="badge badge-ok">{{ 'نجح' if lang == 'ar' else 'success' }}</span>
+                {% elif a.outcome == 'retry' %}<span class="badge badge-warn">{{ 'إعادة محاولة' if lang == 'ar' else 'retry' }}</span>
+                {% else %}<span class="badge badge-bad">{{ a.outcome }}</span>{% endif %}
+                {% if a.error %}<div class="tiny muted">{{ a.error }}</div>{% endif %}
+              </td>
+              <td class="num tiny">{{ a.duration_ms }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <div class="card card-pad">
+      <h2 style="margin-bottom:12px">{{ t('inv.signature') }}</h2>
+      {% if verification %}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+        <span class="badge {{ 'badge-ok' if verification.document_digest_ok else 'badge-bad' }}">digest {{ '✓' if verification.document_digest_ok else '✗' }}</span>
+        <span class="badge {{ 'badge-ok' if verification.signature_ok else 'badge-bad' }}">ECDSA {{ '✓' if verification.signature_ok else '✗' }}</span>
+        <span class="badge {{ 'badge-ok' if verification.signed_properties_digest_ok else 'badge-bad' }}">XAdES {{ '✓' if verification.signed_properties_digest_ok else '✗' }}</span>
+      </div>
+      <dl class="kv">
+        <dt>{{ t('inv.hash') }}</dt><dd>{{ invoice.hash or '—' }}</dd>
+        <dt>{{ t('inv.pih') }}</dt><dd>{{ invoice.previous_hash or '—' }}</dd>
+        <dt>ICV</dt><dd>{{ invoice.icv }}</dd>
+        {% if verification.certificate %}
+        <dt>{{ 'الشهادة' if lang == 'ar' else 'Certificate' }}</dt><dd>{{ verification.certificate.serial }}</dd>
+        <dt>SHA-256</dt><dd>{{ verification.certificate.fingerprint_sha256[:32] }}…</dd>
+        <dt>{{ 'تنتهي' if lang == 'ar' else 'Valid to' }}</dt><dd>{{ verification.certificate.not_after[:10] }}</dd>
+        {% endif %}
+        <dt>{{ 'وقت التوقيع' if lang == 'ar' else 'Signed at' }}</dt><dd>{{ verification.signing_time or '—' }}</dd>
+      </dl>
+      {% else %}
+      <p class="muted tiny">{{ 'لم يتم الإصدار بعد.' if lang == 'ar' else 'Not issued yet.' }}</p>
+      {% endif %}
+    </div>
+
+    {% if qr_fields %}
+    <div class="card card-pad">
+      <h2 style="margin-bottom:10px">{{ 'محتوى رمز QR (TLV)' if lang == 'ar' else 'QR payload (TLV)' }}</h2>
+      <dl class="kv">
+        {% for tag, value in qr_fields.items() %}
+        <dt>{{ tag }}</dt><dd>{{ value }}</dd>
+        {% endfor %}
+      </dl>
+    </div>
+    {% endif %}
+
+    {% if platform %}
+    <div class="card card-pad">
+      <h2 style="margin-bottom:10px">{{ 'رد المنصة' if lang == 'ar' else 'Platform response' }}</h2>
+      <pre class="code">{{ platform | tojson(indent=2) }}</pre>
+    </div>
+    {% endif %}
+
+    <div class="card card-pad">
+      <h2 style="margin-bottom:10px">{{ t('inv.audit') }}</h2>
+      <ul class="timeline">
+        {% for e in events %}
+        <li><div>{{ e.summary or e.action }}</div><div class="when">{{ fmt_dt(e.created_at) }} · {{ e.actor }}</div></li>
+        {% else %}
+        <li class="muted">{{ 'لا يوجد' if lang == 'ar' else 'None' }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+
+    {% if notes %}
+    <div class="card card-pad">
+      <h2 style="margin-bottom:10px">{{ 'إشعارات مرتبطة' if lang == 'ar' else 'Linked notes' }}</h2>
+      {% for n in notes %}
+      <div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)">
+        <a href="/invoices/{{ n.id }}" class="mono">{{ n.number }}</a>
+        <span class="num">{{ "%.2f"|format(n.payable_total) }}</span>
+        {{ status_chip(n.status, t) }}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

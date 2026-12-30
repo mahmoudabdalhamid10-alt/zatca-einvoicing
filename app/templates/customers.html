@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block title %}{{ t('customers.title') }} · {{ t('app.name') }}{% endblock %}
+{% block heading %}{{ t('customers.title') }}{% endblock %}
+{% block content %}
+<div class="split">
+  <div class="card">
+    <div class="card-head"><h2>{{ t('customers.title') }}</h2><span class="tiny muted">{{ customers|length }}</span></div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>{{ 'الاسم' if lang == 'ar' else 'Name' }}</th><th>VAT</th><th>CRN</th><th>{{ 'المدينة' if lang == 'ar' else 'City' }}</th><th>{{ 'النوع' if lang == 'ar' else 'Type' }}</th></tr></thead>
+        <tbody>
+          {% for c in customers %}
+          <tr>
+            <td><strong>{{ c.name_ar if lang == 'ar' else (c.name_en or c.name_ar) }}</strong>
+              {% if c.name_en and lang == 'ar' %}<div class="tiny muted">{{ c.name_en }}</div>{% endif %}</td>
+            <td class="mono">{{ c.vat_number or '—' }}</td>
+            <td class="mono">{{ c.crn or '—' }}</td>
+            <td>{{ c.city }}</td>
+            <td><span class="chip chip-{{ 'standard' if c.is_company else 'simplified' }}">{{ 'شركة' if c.is_company else 'فرد' }}</span></td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="empty">—</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card card-pad">
+    <h2 style="margin-bottom:12px">{{ t('customers.add') }}</h2>
+    <form method="post" action="/customers">
+      <div class="field"><label>{{ 'الاسم بالعربية' if lang == 'ar' else 'Name (Arabic)' }}</label><input name="name_ar" required></div>
+      <div class="field"><label>{{ 'الاسم بالإنجليزية' if lang == 'ar' else 'Name (English)' }}</label><input name="name_en"></div>
+      <div class="row">
+        <div class="field"><label>{{ t('settings.vat') }}</label><input name="vat_number" maxlength="15" placeholder="3XXXXXXXXXXXXX3"></div>
+        <div class="field"><label>{{ t('settings.crn') }}</label><input name="crn"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>{{ 'الشارع' if lang == 'ar' else 'Street' }}</label><input name="street"></div>
+        <div class="field"><label>{{ 'رقم المبنى' if lang == 'ar' else 'Building' }}</label><input name="building" maxlength="4"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>{{ 'الحي' if lang == 'ar' else 'District' }}</label><input name="district"></div>
+        <div class="field"><label>{{ 'المدينة' if lang == 'ar' else 'City' }}</label><input name="city"></div>
+        <div class="field"><label>{{ 'الرمز البريدي' if lang == 'ar' else 'Postal code' }}</label><input name="postal_code"></div>
+      </div>
+      <div class="row">
+        <div class="field"><label>{{ 'البريد' if lang == 'ar' else 'Email' }}</label><input name="email" type="email"></div>
+        <div class="field"><label>{{ 'الهاتف' if lang == 'ar' else 'Phone' }}</label><input name="phone"></div>
+      </div>
+      <label class="switch"><input type="checkbox" name="is_company" checked> {{ 'عميل شركة (فاتورة ضريبية)' if lang == 'ar' else 'Company (standard invoice)' }}</label>
+      <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:14px">{{ t('common.save') }}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

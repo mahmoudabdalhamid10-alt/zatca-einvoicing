@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}{{ t('nav.audit') }} · {{ t('app.name') }}{% endblock %}
+{% block heading %}{{ t('nav.audit') }}{% endblock %}
+{% block content %}
+<div class="filters">
+  <a href="/audit" class="{{ 'on' if not action_filter else '' }}">{{ t('common.all') }}</a>
+  {% for a in actions %}
+  <a href="/audit?action_filter={{ a }}" class="{{ 'on' if action_filter == a else '' }}">{{ a }}</a>
+  {% endfor %}
+</div>
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>{{ t('audit.when') }}</th><th>{{ t('audit.who') }}</th><th>{{ t('audit.what') }}</th><th>{{ t('audit.entity') }}</th><th>{{ t('audit.details') }}</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td class="nowrap tiny">{{ fmt_dt(r.created_at) }}</td>
+          <td class="tiny">{{ r.actor }}<div class="muted">{{ r.actor_role }}</div></td>
+          <td><span class="mono">{{ r.action }}</span></td>
+          <td class="tiny">{{ r.entity_type }} #{{ r.entity_id }}</td>
+          <td class="tiny">{{ r.summary }}
+            {% if r.after_json %}<details><summary>{{ 'التغيير' if lang == 'ar' else 'diff' }}</summary><pre class="code">{{ r.after_json }}</pre></details>{% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty">—</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

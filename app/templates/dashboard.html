@@ -1,0 +1,131 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_chip, type_chip %}
+{% block title %}{{ t('dash.title') }} · {{ t('app.name') }}{% endblock %}
+{% block heading %}{{ t('dash.title') }}{% endblock %}
+{% block content %}
+
+<div class="grid g4" style="margin-bottom:18px">
+  <div class="card kpi">
+    <div class="label">{{ t('dash.invoices') }}</div>
+    <div class="value">{{ totals.count }}</div>
+    <div class="foot">{{ totals.drafts }} {{ t('status.draft') }}</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">{{ t('dash.sales') }}</div>
+    <div class="value">{{ "%.2f"|format(totals.sales) }}<span class="cur">SAR</span></div>
+    <div class="foot">{{ t('dash.period') }}</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">{{ t('dash.vat') }}</div>
+    <div class="value">{{ "%.2f"|format(totals.vat) }}<span class="cur">SAR</span></div>
+    <div class="foot">15%</div>
+  </div>
+  <div class="card kpi">
+    <div class="label">{{ t('dash.pending') }}</div>
+    <div class="value">{{ totals.pending }}</div>
+    <div class="foot">{{ totals.cleared }} {{ 'مقبولة' if lang == 'ar' else 'accepted' }} · {{ totals.rejected }} {{ 'مرفوضة' if lang == 'ar' else 'rejected' }}</div>
+  </div>
+</div>
+
+<div class="split">
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div class="card">
+      <div class="card-head">
+        <h2>{{ t('dash.recent') }}</h2>
+        <a class="btn btn-ghost btn-sm" href="/invoices">{{ t('nav.invoices') }}</a>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>{{ t('inv.number') }}</th>
+              <th>{{ t('inv.customer') }}</th>
+              <th>{{ t('inv.date') }}</th>
+              <th class="num">{{ t('inv.total') }}</th>
+              <th>{{ t('inv.status') }}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for inv in invoices %}
+            <tr>
+              <td class="nowrap"><a href="/invoices/{{ inv.id }}" class="mono">{{ inv.number }}</a></td>
+              <td class="wrap-ok">{{ inv.customer_name_ar if lang == 'ar' else (inv.customer_name_en or inv.customer_name_ar) }}</td>
+              <td class="nowrap">{{ inv.issue_date }}</td>
+              <td class="num">{{ "%.2f"|format(inv.payable_total) }} {{ inv.currency }}</td>
+              <td class="nowrap">{{ status_chip(inv.status, t) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="empty">{{ 'لا توجد فواتير بعد' if lang == 'ar' else 'No invoices yet' }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>{{ t('dash.vat_summary') }}</h2><span class="tiny muted">SAR</span></div>
+      <div class="card-body">
+        <table>
+          <thead>
+            <tr><th>{{ 'الفئة' if lang == 'ar' else 'Category' }}</th><th class="num">{{ 'النسبة' if lang == 'ar' else 'Rate' }}</th><th class="num">{{ 'الوعاء' if lang == 'ar' else 'Taxable' }}</th><th class="num">{{ 'الضريبة' if lang == 'ar' else 'VAT' }}</th></tr>
+          </thead>
+          <tbody>
+            {% for row in vat_rows %}
+            <tr>
+              <td><span class="chip chip-standard">{{ row.category }}</span></td>
+              <td class="num">{{ "%.0f"|format(row.rate * 100) }}%</td>
+              <td class="num">{{ "%.2f"|format(row.taxable) }}</td>
+              <td class="num">{{ "%.2f"|format(row.tax) }}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="4" class="empty">—</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div class="card card-pad">
+      <h2 style="margin-bottom:12px">{{ t('dash.submission') }}</h2>
+      {% set total = totals.cleared + totals.pending + totals.rejected %}
+      <div class="bar">
+        <span style="width:{{ (totals.cleared / total * 100) if total else 0 }}%;background:var(--ok)"></span>
+        <span style="width:{{ (totals.pending / total * 100) if total else 0 }}%;background:var(--blue)"></span>
+        <span style="width:{{ (totals.rejected / total * 100) if total else 0 }}%;background:var(--red)"></span>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--ok)"></i>{{ 'مقبولة' if lang == 'ar' else 'Accepted' }} {{ totals.cleared }}</span>
+        <span><i style="background:var(--blue)"></i>{{ 'بانتظار الإرسال' if lang == 'ar' else 'Awaiting' }} {{ totals.pending }}</span>
+        <span><i style="background:var(--red)"></i>{{ 'مرفوضة' if lang == 'ar' else 'Rejected' }} {{ totals.rejected }}</span>
+      </div>
+      <hr style="border:none;border-top:1px solid var(--line);margin:16px 0">
+      <div class="kv">
+        <dt>{{ 'الوضع' if lang == 'ar' else 'Mode' }}</dt><dd>{{ settings.zatca_mode }}</dd>
+        <dt>CSID</dt><dd>{{ cu.tenant.csid_type }}</dd>
+        <dt>ICV</dt><dd>{{ cu.tenant.icv_counter }}</dd>
+      </div>
+      <p class="tiny muted" style="margin-top:12px">
+        {{ 'الإرسال يعمل على بيئة المحاكاة/الاختبار. لا توجد شهادة إنتاج من الهيئة.' if lang == 'ar' else 'Submission runs against the sandbox/simulator. No ZATCA production certificate is present.' }}
+      </p>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>{{ t('inv.audit') }}</h2><a class="btn btn-ghost btn-sm" href="/audit">{{ t('nav.audit') }}</a></div>
+      <div class="card-body">
+        <ul class="timeline">
+          {% for e in recent_audit %}
+          <li>
+            <div>{{ e.summary or e.action }}</div>
+            <div class="when">{{ fmt_dt(e.created_at) }} · {{ e.actor }}</div>
+          </li>
+          {% else %}
+          <li class="muted">{{ 'لا يوجد نشاط' if lang == 'ar' else 'No activity yet' }}</li>
+          {% endfor %}
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

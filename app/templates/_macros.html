@@ -1,0 +1,11 @@
+{% macro status_chip(status, t) -%}
+<span class="chip chip-{{ status }}">{{ t('status.' ~ status) }}</span>
+{%- endmacro %}
+
+{% macro type_chip(invoice, t) -%}
+<span class="chip chip-{{ invoice.subtype }}">{{ t('inv.' ~ invoice.type_label_key) }}</span>
+{%- endmacro %}
+
+{% macro money(v, cur) -%}
+<span class="num">{{ "%.2f"|format(v) }} <span class="muted tiny">{{ cur }}</span></span>
+{%- endmacro %}

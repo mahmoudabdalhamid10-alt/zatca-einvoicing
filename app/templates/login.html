@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}{{ t('login.title') }} · {{ t('app.name') }}{% endblock %}
+{% block auth %}
+<div class="auth-wrap">
+  <div class="auth-side">
+    <div class="brand">
+      <div class="brand-mark">ف</div>
+      <div>
+        <div class="brand-name" style="color:#fff">{{ t('app.name') }}</div>
+        <div class="brand-sub">ZATCA Phase 2</div>
+      </div>
+    </div>
+    <h2>{{ 'الفاتورة الإلكترونية، مبنية على المواصفة' if lang == 'ar' else 'E-invoicing built to the specification' }}</h2>
+    <ul>
+      <li>UBL 2.1 · ZATCA XML Implementation Standard v1.2</li>
+      <li>Invoice hash chain + ICV + PIH</li>
+      <li>XAdES B-B cryptographic stamp (ECDSA P-256)</li>
+      <li>QR TLV, clearance and reporting</li>
+      <li>Retry with backoff, idempotent submission</li>
+    </ul>
+  </div>
+  <div class="auth-main">
+    <h1>{{ t('login.title') }}</h1>
+    <p class="muted tiny" style="margin-bottom:18px">{{ t('app.tagline') }}</p>
+    {% if error %}<div class="error">{{ error }}</div>{% endif %}
+    <form method="post" action="/login">
+      <div class="field">
+        <label for="email">{{ t('login.email') }}</label>
+        <input id="email" name="email" type="email" autocomplete="username" required value="owner@alnada.sa">
+      </div>
+      <div class="field">
+        <label for="password">{{ t('login.password') }}</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required value="Zatca@2026">
+      </div>
+      <button class="btn btn-primary" style="width:100%;justify-content:center">{{ t('login.submit') }}</button>
+    </form>
+    <div class="demo-box">
+      <strong>{{ t('login.demo') }}</strong><br>
+      owner@alnada.sa · Zatca@2026<br>
+      owner@alwaha.sa · Zatca@2026 ({{ 'شركة أخرى، لعزل البيانات' if lang == 'ar' else 'second tenant, for isolation' }})
+    </div>
+  </div>
+</div>
+{% endblock %}

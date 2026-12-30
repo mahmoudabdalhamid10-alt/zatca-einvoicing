@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% from "_macros.html" import status_chip, type_chip %}
+{% block title %}{{ t('nav.invoices') }} · {{ t('app.name') }}{% endblock %}
+{% block heading %}{{ t('nav.invoices') }}{% endblock %}
+{% block content %}
+<div class="filters">
+  <a href="/invoices" class="{{ 'on' if not status_filter else '' }}">{{ t('common.all') }}</a>
+  {% for s in ['draft','issued','cleared','reported','rejected'] %}
+  <a href="/invoices?status_filter={{ s }}" class="{{ 'on' if status_filter == s else '' }}">{{ t('status.' ~ s) }}</a>
+  {% endfor %}
+  <form class="search" method="get" action="/invoices" style="margin-inline-start:auto">
+    <input name="q" value="{{ q }}" placeholder="{{ 'ابحث برقم الفاتورة أو العميل' if lang == 'ar' else 'Search number or customer' }}">
+    <button class="btn btn-ghost btn-sm">{{ t('common.search') }}</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>{{ t('inv.number') }}</th>
+          <th>{{ t('inv.type') }}</th>
+          <th>{{ t('inv.customer') }}</th>
+          <th>{{ t('inv.date') }}</th>
+          <th class="num">{{ t('inv.vat') }}</th>
+          <th class="num">{{ t('inv.total') }}</th>
+          <th>{{ t('inv.status') }}</th>
+          <th>ICV</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in invoices %}
+        <tr>
+          <td class="nowrap"><a href="/invoices/{{ inv.id }}" class="mono">{{ inv.number }}</a>
+            {% if inv.original_invoice_number %}<div class="tiny muted">↳ {{ inv.original_invoice_number }}</div>{% endif %}
+          </td>
+          <td class="nowrap">{{ type_chip(inv, t) }}</td>
+          <td>{{ inv.customer_name_ar if lang == 'ar' else (inv.customer_name_en or inv.customer_name_ar) }}</td>
+          <td class="nowrap">{{ inv.issue_date }}</td>
+          <td class="num">{{ "%.2f"|format(inv.tax_amount_total) }}</td>
+          <td class="num"><strong>{{ "%.2f"|format(inv.payable_total) }}</strong> <span class="tiny muted">{{ inv.currency }}</span></td>
+          <td class="nowrap">{{ status_chip(inv.status, t) }}</td>
+          <td class="mono">{{ inv.icv }}</td>
+          <td><a class="btn btn-ghost btn-sm" href="/invoices/{{ inv.id }}">{{ 'عرض' if lang == 'ar' else 'Open' }}</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" class="empty">{{ 'لا توجد فواتير' if lang == 'ar' else 'No invoices' }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
